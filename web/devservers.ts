@@ -72,7 +72,15 @@ export function devStartTarget(returnedUrl: string | null | undefined, currentUr
   const resolved = previewUrlHere(returnedUrl, origin);
   if (!resolved || resolved === currentUrl || !PREVIEW_OK.test(resolved)) return null;
   try {
-    return new URL(resolved).origin !== new URL(currentUrl).origin ? resolved : null;
+    const moved = new URL(resolved);
+    const here = new URL(currentUrl);
+    if (moved.origin !== here.origin) return resolved;
+    // Share links on the server's own origin are paths (`/s/<id>/`), so a changed share id keeps the origin.
+    const shareId = (u: URL) => {
+      const r = routeLink(u.href, { mesh: false, hosts: [u.hostname] });
+      return r.kind === 'share' ? r.id : null;
+    };
+    return shareId(moved) !== shareId(here) ? resolved : null;
   } catch {
     return null;
   }

@@ -72,6 +72,15 @@ test('devStartTarget resolves autoPort share links and port changes for this cli
     devStartTarget('http://localhost:5173/', 'http://localhost:5173/', origin),
     null,
   );
+  // On the server's own origin a share link is a path: a changed share id navigates even though the origin stays.
+  assert.equal(
+    devStartTarget('taskdesk://netshare/fedcba9876543210', 'https://box.tail1234.ts.net/s/0123456789abcdef/', 'https://box.tail1234.ts.net'),
+    'https://box.tail1234.ts.net/s/fedcba9876543210/',
+  );
+  assert.equal(
+    devStartTarget('taskdesk://netshare/0123456789abcdef', 'https://box.tail1234.ts.net/s/0123456789abcdef/page', 'https://box.tail1234.ts.net'),
+    null,
+  );
 });
 
 test('shareErrorDetail keeps short plain-text proxy errors and ignores HTML or oversized bodies', () => {
