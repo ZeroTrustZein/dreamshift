@@ -6,6 +6,7 @@
 // devices that were there before this existed). Tested in meshwatch.test.ts.
 import fs from 'node:fs';
 import path from 'node:path';
+import { setAside } from './setaside.ts';
 
 export type Node = { id: string; name: string; person: string | null };
 /** Known node ids per person ('' for the one owner of a single-user server). */
@@ -42,8 +43,19 @@ export type WatchDeps = {
 function readSeen(file: string): Seen | null {
   try {
     const j = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return j && typeof j === 'object' ? (j as Seen) : null;
-  } catch {
+    if (!j || typeof j !== 'object' || Array.isArray(j) || Object.values(j).some((ids) => !Array.isArray(ids) || ids.some((id) => typeof id !== 'string'))) {
+      throw new Error('not a list of node ids');
+    }
+    return j as Seen;
+  } catch (e) {
+    // Only a missing file is a first start; a file that does not read is kept aside, not saved over.
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+      try {
+        setAside(file, e);
+      } catch (err) {
+        console.error(`[taskdesk] ${path.basename(file)} could not be kept aside: ${(err as Error).message}`);
+      }
+    }
     return null;
   }
 }

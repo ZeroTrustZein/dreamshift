@@ -45,6 +45,17 @@ test('checkNewDevices: first run records, a later join is told once to its perso
   assert.equal(fs.readFileSync(file, 'utf8'), before);
 });
 
+test('a mesh-seen.json that does not read is kept aside, not saved over', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'meshwatch-'));
+  const file = path.join(dir, 'mesh-seen.json');
+  fs.writeFileSync(file, '{"alice":["1"');
+  await checkNewDevices({ nodes: async () => [{ id: '2', name: 'PC', person: 'alice' }], file, notify: async () => {}, broadcast: () => {} });
+  const aside = fs.readdirSync(dir).filter((f) => f.startsWith('mesh-seen.json.broken-'));
+  assert.equal(aside.length, 1);
+  assert.equal(fs.readFileSync(path.join(dir, aside[0]), 'utf8'), '{"alice":["1"');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { alice: ['2'] });
+});
+
 test('a person gets the alert with their own id (multiplayer), so only their app shows it', async () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'meshwatch-')), 'seen.json');
   fs.writeFileSync(file, JSON.stringify({ alice: ['1'] }));
