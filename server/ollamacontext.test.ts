@@ -69,6 +69,22 @@ test('ollamaRunContext: an Ollama without context_length falls back to the Model
   assert.equal(await ollamaRunContext('http://127.0.0.1:11434', 'm', fakeOllama({ down: true }).f), null);
 });
 
+test('ollamaRunContext: /api/generate asks for one JSON answer, not Ollama\'s default streamed lines', async () => {
+  const f = (async (url: string | URL, init?: RequestInit) => {
+    const path = new URL(String(url)).pathname;
+    if (path === '/api/generate') {
+      const body = JSON.parse(String(init?.body)) as { stream?: unknown };
+      const line = (v: unknown) => JSON.stringify(v) + '\n';
+      const payload = body.stream === false ? JSON.stringify({ done: true }) : line({ model: 'm', response: '', done: false }) + line({ model: 'm', response: '', done: true });
+      return new Response(payload, { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (path === '/api/ps') return Response.json({ models: [{ name: 'm', context_length: 4096 }] });
+    if (path === '/api/show') return Response.json({ parameters: '' });
+    return new Response('not found', { status: 404 });
+  }) as typeof fetch;
+  assert.equal(await ollamaRunContext('http://127.0.0.1:11434', 'm', f), 4096);
+});
+
 test('claudeCodeContextProblem: a 4k context stops the turn with plain words and no bug report offer', async () => {
   const o = fakeOllama({ defaultCtx: 4096 });
   const r = await claudeCodeContextProblem({ name: 'Ollama', baseUrl: 'http://127.0.0.1:11434' }, 'qwen2.5:1.5b', o.f);

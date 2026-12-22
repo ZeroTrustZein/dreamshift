@@ -57,7 +57,7 @@ async function json(f: Fetch, url: string, init: RequestInit, ms: number): Promi
 export async function ollamaRunContext(baseUrl: string, model: string, f: Fetch = fetch, loadMs = 120_000): Promise<number | null> {
   const base = baseUrl.replace(/\/+$/, '').replace(/\/v1$/, '');
   try {
-    await json(f, `${base}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model }) }, loadMs);
+    await json(f, `${base}/api/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, stream: false }) }, loadMs);
     const loaded = loadedContext(await json(f, `${base}/api/ps`, {}, 5000), model);
     if (loaded) return loaded;
   } catch {
