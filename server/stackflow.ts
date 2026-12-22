@@ -119,6 +119,35 @@ export function scheduleFlush(taskId: string, now = Date.now(), wait = 0) {
   timers.set(taskId, t);
 }
 
+/** The decisions a bundle handed to the agent (`at` + `rev` identify that exact decision, not just the card). */
+type SentMarks = Map<string, Map<string, { at: number; rev: number }>>;
+
+/** Marks the cards' decisions as sent, remembering which decision was sent so a failed send clears only those. */
+function markSent(taskId: string, ev: StackEv, cards: StackCard[]): Map<string, { at: number; rev: number }> {
+  const sent = new Map(cards.map((c) => [c.id, { at: c.decision!.at, rev: c.rev }]));
+  patchEvent(taskId, ev.id, { cards: ev.cards.map((c) => (sent.has(c.id) && c.decision ? { ...c, decision: { ...c.decision, sent: true } } : c)) });
+  return sent;
+}
+
+/** Calls the sender (a synchronous throw becomes a rejection too). On failure the picks stay decided, Undo still works,
+ *  and `sent` is cleared only on decisions that are still the ones sent — a pick made again since keeps its state —
+ *  then they are tried again `SEND_RETRY_MS` later instead of being lost as sent. */
+function sendStack(taskId: string, text: string, marked: SentMarks, now: number): Promise<void> {
+  return new Promise<unknown>((resolve) => resolve(sender?.(taskId, text))).then(() => {}, (e: unknown) => {
+    for (const [stackId, sent] of marked) {
+      const cur = stackById(taskId, stackId);
+      if (!cur) continue;
+      patchEvent(taskId, cur.id, { cards: cur.cards.map((c) => {
+        const d = sent.get(c.id);
+        return d && c.decision?.sent && c.decision.at === d.at && c.rev === d.rev
+          ? { ...c, decision: { ...c.decision, sent: undefined } } : c;
+      }) });
+    }
+    scheduleFlush(taskId, now, SEND_RETRY_MS);
+    console.error('stack flush send failed:', e);
+  });
+}
+
 /** Hands the picks that are due to the agent in one message, its first line shown in the chat. */
 export async function flushStacks(taskId: string, now = Date.now()) {
   timers.delete(taskId);
@@ -128,35 +157,21 @@ export async function flushStacks(taskId: string, now = Date.now()) {
     return;
   }
   const parts: string[] = [];
-  const marked = new Map<string, Set<string>>();
+  const marked: SentMarks = new Map();
   for (const ev of stacksOf(taskId)) {
     if (ev.closed) continue;
     const s = asStack(ev);
     const at = flushAt(s);
     if (at === null || at > now) continue;
     const cards = unsent(s);
-    const sent = new Set(cards.map((c) => c.id));
-    marked.set(ev.id, sent);
-    patchEvent(taskId, ev.id, { cards: ev.cards.map((c) => (sent.has(c.id) && c.decision ? { ...c, decision: { ...c.decision, sent: true } } : c)) });
+    marked.set(ev.id, markSent(taskId, ev, cards));
     parts.push(bundleText(task, s, cards));
   }
   // The timer for the picks that are not due yet is set before the send, while `now` is still the time: `send` can
   // take the agent's whole turn, and a pick made in it sets its own timer, which a call after it would push back (#2817).
   scheduleFlush(taskId, now);
   if (!parts.length) return;
-  try {
-    await sender?.(taskId, parts.join('\n\n'));
-  } catch (e) {
-    // The agent never got them: mark them unsent again (they stay decided, Undo still works) and try again later,
-    // instead of losing the person's answers as "sent".
-    for (const ev of stacksOf(taskId)) {
-      const ids = marked.get(ev.id);
-      if (!ids?.size) continue;
-      patchEvent(taskId, ev.id, { cards: ev.cards.map((c) => (ids.has(c.id) && c.decision?.sent ? { ...c, decision: { ...c.decision, sent: undefined } } : c)) });
-    }
-    scheduleFlush(taskId, now, SEND_RETRY_MS);
-    console.error('stack flush send failed:', (e as Error).message);
-  }
+  await sendStack(taskId, parts.join('\n\n'), marked, now);
 }
 
 export type FlushNowOutcome =
@@ -173,12 +188,11 @@ export function flushStackNow(taskId: string, stackId: string, now = Date.now())
   const s = asStack(ev);
   const cards = unsent(s);
   if (!cards.length) return { ok: true, flushed: 0, stack: snapshot(ev) };
-  const sent = new Set(cards.map((c) => c.id));
-  patchEvent(taskId, ev.id, { cards: ev.cards.map((c) => (sent.has(c.id) && c.decision ? { ...c, decision: { ...c.decision, sent: true } } : c)) });
+  const marked: SentMarks = new Map([[ev.id, markSent(taskId, ev, cards)]]);
   scheduleFlush(taskId, now);
-  const updated = stackById(taskId, ev.id) ?? ev;
   const text = bundleText(task, s, cards);
-  void Promise.resolve(sender?.(taskId, text)).catch((e) => console.error('stack flush send failed:', e));
+  void sendStack(taskId, text, marked, now);
+  const updated = stackById(taskId, ev.id) ?? ev;
   return { ok: true, flushed: cards.length, stack: snapshot(updated) };
 }
 
