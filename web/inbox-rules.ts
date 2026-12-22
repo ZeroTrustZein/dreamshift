@@ -408,7 +408,7 @@ export function styleStudyPrompt(s: Pick<InboxSource, "id" | "channel" | "accoun
  * also cleans what was stored before and what other sources post. A ZWNJ/ZWJ between two real characters is part of
  * the text (emoji sequences, Persian words), as in `tidyText`; between spaces, filler or the edges it is padding. */
 export function readable(t: string): string {
-  const named: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", zwnj: "\u200c", zwj: "\u200d", shy: "" };
+  const named: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", zwnj: "\u200c", zwj: "\u200d", shy: "", ndash: "–", mdash: "—", hellip: "…", laquo: "«", raquo: "»", bdquo: "„", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", sbquo: "‚", euro: "€", copy: "©", reg: "®", trade: "™", middot: "·", bull: "•", auml: "ä", ouml: "ö", uuml: "ü", Auml: "Ä", Ouml: "Ö", Uuml: "Ü", szlig: "ß", eacute: "é", egrave: "è", agrave: "à", Eacute: "É", Egrave: "È", Agrave: "À" };
   const real = (c: string | undefined) => c !== undefined && !/\s/.test(c) && !/[\u200b-\u200f\u00ad\ufeff\u034f\u2060-\u2064\u180e]/.test(c);
   return t
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
@@ -416,7 +416,7 @@ export function readable(t: string): string {
         const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1));
         return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : m;
       }
-      const key = e.toLowerCase();
+      const key = Object.hasOwn(named, e) ? e : e.toLowerCase();
       return Object.hasOwn(named, key) ? named[key] : m;
     })
     .replace(/[\u200b-\u200f\u00ad\ufeff\u034f\u2060-\u2064\u180e]/g, (m, off: number, s: string) => ((m === "\u200c" || m === "\u200d") && real(s[off - 1]) && real(s[off + 1]) ? m : ""))

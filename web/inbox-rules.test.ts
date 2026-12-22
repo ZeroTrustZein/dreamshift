@@ -76,6 +76,7 @@ test("readable: mail text without entities, invisible filler or blank runs", () 
   assert.equal(readable("Hallo &#x1F44B;, &zwnj;&zwnj; es gibt &amp; mehr"), "Hallo 👋, es gibt & mehr");
   assert.equal(readable("  Hi \n \u00a0\u200c\u00a0\u200c\n\n\n\n   Ende  "), "Hi\n\nEnde");
   assert.equal(readable("&bogus; stays"), "&bogus; stays");
+  assert.equal(readable("Preis &mdash; 5&nbsp;&euro;, &Auml;rger &amp; &hellip;"), "Preis — 5 €, Ärger & …");
   // Emoji sequences and Persian words keep their joiners; a lone surrogate reference stays as written.
   assert.equal(readable("👨&zwj;👩 family"), "👨\u200d👩 family");
   assert.equal(readable("می‌خواهم"), "می‌خواهم");
