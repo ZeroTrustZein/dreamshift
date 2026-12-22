@@ -86,9 +86,10 @@ function Trend({ goal, compact = false }: { goal: Goal; compact?: boolean }) {
     if (data[i + 1]?.value == null) area += "L" + x(r.at) + " " + bottom + "Z";
   });
   const latest = data.at(-1)!.value;
+  const lastValueIndex = data.findLastIndex((r) => r.value != null);
   const baseline = data.find((r) => r.value != null)?.value ?? null;
   const distance = baseline == null ? 0 : goal.target - baseline;
-  const done = latest != null && (goal.direction === "down" ? latest <= goal.target : latest >= goal.target);
+  const done = goalOnTarget(goal);
   const fraction = done
     ? 1
     : latest == null || baseline == null || !distance || distance > 0 !== (goal.direction === "up")
@@ -121,7 +122,7 @@ function Trend({ goal, compact = false }: { goal: Goal; compact?: boolean }) {
           <text x="5" y="49">0%</text>
           <text x={right} y="49" textAnchor="end">100%</text>
           <text x={width / 2} y="49" textAnchor="middle" fill={ink}>
-            {latest == null ? tr("Progress") : tr("{n}% progress", { n: Math.round(fraction * 100) })}
+            {latest == null && !done ? tr("Progress") : tr("{n}% progress", { n: Math.round(fraction * 100) })}
           </text>
         </g>
       )}
@@ -190,7 +191,7 @@ function Trend({ goal, compact = false }: { goal: Goal; compact?: boolean }) {
                 key={i}
                 cx={x(r.at)}
                 cy={y(r.value)}
-                r={i === data.length - 1 ? 4 : kind === "dots" || kind === "lollipop" ? 3 : 2.5}
+                r={i === lastValueIndex ? 4 : kind === "dots" || kind === "lollipop" ? 3 : 2.5}
                 fill={ink}
               >
                 <title>
@@ -535,7 +536,7 @@ function MetricCard({ task, goal, ask, onClose }: { task: Task; goal: Goal; ask:
     if (!busy) setTrackingPreview(null);
   };
   const pendingBaseline = goal.readings[0].value == null;
-  const met = last.value != null && (goal.direction === "down" ? last.value <= goal.target : last.value >= goal.target);
+  const met = goalOnTarget(goal);
   const hasTrend = hasGoalValue(goal);
   const job = task.workflow?.jobs.find((j) => j.id === goal.id);
   const status = pendingBaseline
