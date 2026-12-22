@@ -18,7 +18,7 @@ import { retroIntro, retroRunPrompt } from './prompts.ts';
 import { userName } from './settings.ts';
 import { isServer } from './mode.ts';
 import { linkedServer } from './linkedserver.ts';
-import { KEEP_DAYS, careForJob, loadCare } from './care.ts';
+import { careForJob, loadCare } from './care.ts';
 import { dayMessages } from './memoryday.ts';
 import { serverUpdate } from './serverupdate.ts';
 import { thisComputerChannel } from './devices.ts';
@@ -283,9 +283,8 @@ export function nightSignals(owner: string | null, lastRunAt: number | undefined
   const episodes = retroEpisodes(owner, since, now).episodes.length;
   const tasks = listTasks().filter((t) => !t.incognito && (owner === null || t.owner === owner));
   const messages = dayMessages(tasks, (id) => getEvents(id), owner, since, { max: 1 }).messages;
-  const cut = now - KEEP_DAYS * 86400_000;
-  // A failure with a cause nobody fixed stops keeping the nightly run awake once care would have dropped it.
-  const openFailures = loadCare(owner).failures.filter((f) => !f.fixedAt && (!f.cause || f.last >= cut)).length;
+  // A failure with a cause nobody fixed keeps the nightly run awake only if it happened since the last run.
+  const openFailures = loadCare(owner).failures.filter((f) => !f.fixedAt && (!f.cause || f.last >= since)).length;
   let updateProblem = false;
   try {
     if (isServer()) {
