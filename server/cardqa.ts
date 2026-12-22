@@ -65,7 +65,12 @@ export function answerQuestion(list: CardQuestion[] | undefined, id: string, a: 
   return list.map((q) =>
     q.id === id
       ? {
-          ...q,
+          // Only the question's own fields stay: the old answer's a, aAt, media and fromChat are replaced, not kept.
+          id: q.id,
+          q: q.q,
+          ...(q.option !== undefined ? { option: q.option } : {}),
+          ...(q.by !== undefined ? { by: q.by } : {}),
+          at: q.at,
           // clip, not slice: a limit inside an emoji drops one character, never half a surrogate pair.
           a: clip(a.text.trim(), 6000),
           aAt: now,

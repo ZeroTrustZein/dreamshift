@@ -55,6 +55,58 @@ test('addQuestion / answerQuestion: ids, option, cap, a second answer replaces t
   assert.equal(many.at(-1)!.q, `q${MAX_QUESTIONS + 4}`, 'the oldest go first');
 });
 
+test('a second answer replaces the first: old media and fromChat are dropped, answers with media still work', () => {
+  const t = task();
+  const a = ask(t.id);
+  const asked = askOnCard(t.id, { cardId: a.id, index: 0 }, 'Show me?', 'Ann', 'ann')!;
+  const first = answerOnCard(t.id, asked.question.id, 'First.', ['/x/before.png']);
+  assert.ok(first.ok);
+  assert.deepEqual(first.ok && first.question.media, ['/x/before.png']);
+  const ev1 = store.getEvents(t.id).find((e) => e.id === a.id);
+  assert.deepEqual(ev1?.kind === 'ask' && ev1.qa?.[0].media, ['/x/before.png']);
+  const second = answerOnCard(t.id, asked.question.id, 'Second.');
+  assert.ok(second.ok);
+  if (second.ok) {
+    assert.equal(second.question.media, undefined);
+    assert.equal(second.question.fromChat, undefined);
+    // Only the old answer fields go: id, q, option, by and at stay.
+    assert.equal(second.question.id, asked.question.id);
+    assert.equal(second.question.q, asked.question.q);
+    assert.equal(second.question.option, 0);
+    assert.equal(second.question.by, 'ann');
+    assert.equal(second.question.at, asked.question.at);
+  }
+  const ev2 = store.getEvents(t.id).find((e) => e.id === a.id);
+  assert.equal(ev2?.kind === 'ask' && ev2.qa?.[0].a, 'Second.');
+  assert.equal(ev2?.kind === 'ask' && ev2.qa?.[0].media, undefined, 'the stored event loses the old media');
+  // fromChat set by a chat answer is dropped by a later card_answer too.
+  const b = ask(t.id);
+  const q2 = askOnCard(t.id, { cardId: b.id, index: 0 }, 'Hosted?', 'Ann')!;
+  store.addEvent(t.id, { kind: 'user', text: q2.chat, by: 'person', mode: 'wait', explain: true, cardQ: q2.ref });
+  store.addEvent(t.id, { kind: 'assistant', text: 'Yes.' });
+  fillFromChat(t.id);
+  const ev3 = store.getEvents(t.id).find((e) => e.id === b.id);
+  assert.equal(ev3?.kind === 'ask' && ev3.qa?.[0].fromChat, true);
+  assert.ok(answerOnCard(t.id, q2.question.id, 'Yes, hosted.').ok);
+  const ev4 = store.getEvents(t.id).find((e) => e.id === b.id);
+  assert.equal(ev4?.kind === 'ask' && ev4.qa?.[0].a, 'Yes, hosted.');
+  assert.equal(ev4?.kind === 'ask' && ev4.qa?.[0].fromChat, undefined);
+  // A new answer with media still keeps its media, and replaces earlier media.
+  const { list, question } = addQuestion(undefined, { q: 'Why?', option: 1, by: 'ann' }, 5);
+  const withMedia = answerQuestion(list, question.id, { text: 'Because.', media: ['/x/a.png'] }, 9)!;
+  assert.deepEqual(withMedia[0].media, ['/x/a.png']);
+  const replaced = answerQuestion(withMedia, question.id, { text: 'New.', media: ['/x/b.png'] }, 12)!;
+  assert.deepEqual(replaced[0].media, ['/x/b.png']);
+  const plain = answerQuestion(replaced, question.id, { text: 'Done.' }, 15)!;
+  assert.equal(plain[0].media, undefined);
+  assert.equal(plain[0].aAt, 15);
+  assert.equal(plain[0].id, question.id);
+  assert.equal(plain[0].q, 'Why?');
+  assert.equal(plain[0].option, 1);
+  assert.equal(plain[0].by, 'ann');
+  assert.equal(plain[0].at, 5);
+});
+
 test('a question on an option of a question card: stored on the card, sent as a question, the card stays open', async () => {
   const t = task();
   store.updateTask(t.id, { lastMode: 'wait', status: 'input', pending: 'ask' });
