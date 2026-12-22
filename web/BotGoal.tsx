@@ -86,7 +86,6 @@ function Trend({ goal, compact = false }: { goal: Goal; compact?: boolean }) {
     if (data[i + 1]?.value == null) area += "L" + x(r.at) + " " + bottom + "Z";
   });
   const latest = data.at(-1)!.value;
-  const lastValueIndex = data.findLastIndex((r) => r.value != null);
   const baseline = data.find((r) => r.value != null)?.value ?? null;
   const distance = baseline == null ? 0 : goal.target - baseline;
   const done = goalOnTarget(goal);
@@ -122,7 +121,7 @@ function Trend({ goal, compact = false }: { goal: Goal; compact?: boolean }) {
           <text x="5" y="49">0%</text>
           <text x={right} y="49" textAnchor="end">100%</text>
           <text x={width / 2} y="49" textAnchor="middle" fill={ink}>
-            {latest == null && !done ? tr("Progress") : tr("{n}% progress", { n: Math.round(fraction * 100) })}
+            {latest == null ? tr("Progress") : tr("{n}% progress", { n: Math.round(fraction * 100) })}
           </text>
         </g>
       )}
@@ -191,7 +190,7 @@ function Trend({ goal, compact = false }: { goal: Goal; compact?: boolean }) {
                 key={i}
                 cx={x(r.at)}
                 cy={y(r.value)}
-                r={i === lastValueIndex ? 4 : kind === "dots" || kind === "lollipop" ? 3 : 2.5}
+                r={i === data.length - 1 ? 4 : kind === "dots" || kind === "lollipop" ? 3 : 2.5}
                 fill={ink}
               >
                 <title>
