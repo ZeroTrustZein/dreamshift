@@ -148,6 +148,10 @@ test('a quote of the agent\'s own mail is left out, wrapped or not', () => {
   assert.equal(commandOf(''), null);
 });
 
+test('German sign-offs in Swiss and plain spellings leave "stop" a command', () => {
+  for (const end of ['Freundliche Grüsse', 'Freundliche Gruesse', 'Gruss']) assert.equal(commandOf(`stop\n\n${end}\nAda`), '/stop', end);
+});
+
 test('toEmail: keeps balanced parentheses whole in link URLs', () => {
   assert.equal(toEmail('[https://example.com/Foo_(bar)](https://example.com/Foo_(bar))'), 'https://example.com/Foo_(bar)');
   assert.equal(toEmail('[Foo](https://example.com/Foo_(bar))'), 'Foo (https://example.com/Foo_(bar))');
