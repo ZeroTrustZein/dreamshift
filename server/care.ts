@@ -54,7 +54,8 @@ export type CareFile = {
 };
 export type FailureInput = { kind: FailureKind; task: string; title: string; job?: string; cron?: string; text: string };
 
-const KEEP_DAYS = 30;
+/** How long the failure log keeps failures (by their last time). */
+export const KEEP_DAYS = 30;
 const MAX = 500;
 /** The same failure again within this time counts up instead of a new row (a stuck Bot: once a day). */
 const DEDUPE_MS: Record<FailureKind, number> = { 'run-failed': 6 * 3600_000, 'gate-error': 6 * 3600_000, 'gate-timeout': 6 * 3600_000, paused: 6 * 3600_000, stuck: 24 * 3600_000, 'turn-error': 6 * 3600_000 };

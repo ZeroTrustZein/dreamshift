@@ -161,6 +161,19 @@ test('a quiet night costs no model call; anything new, a failure, an update prob
   assert.ok(nightWork({ ...quiet, lastRunAt: undefined }, now), 'never ran');
 });
 
+test('an unfixed failure that already has a cause still keeps the nightly care run awake', async () => {
+  const care = await import('./care.ts');
+  const { nightSignals } = await import('./retro.ts');
+  const now = Date.now();
+  care.withCare(null, (f) => {
+    f.failures = [];
+    const row = care.addFailure(f, { kind: 'run-failed', task: 't1', title: 'Night watch', job: 'j1', text: 'Failed: boom' }, now - 60_000);
+    care.patchFailure(f, row.id, { cause: 'taskdesk', note: 'the repair marked the cause for the nightly run', fixed: false }, now - 30_000);
+    f.failures.push({ ...row, id: 'old', last: now - (care.KEEP_DAYS + 1) * 86400_000 });
+  });
+  assert.equal(nightSignals(null, now - 3_600_000, now).openFailures, 1, 'a cause does not fix a failure');
+});
+
 test('nightly care runs on Sonnet; a task on Opus moves once', () => {
   const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus', provider: 'claude', title: 'Old nightly' });
   assert.equal(sonnetFix(store.getTask(t.id)), true);
