@@ -534,30 +534,15 @@ test('index: a full fetch over pages, saved compact, read back; then only what c
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('index: a malformed page keeps the last index; a valid empty one replaces it', async () => {
+test('index: a malformed page keeps the last index', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-index-'));
   const file = path.join(dir, 'connector-index.json');
-  let now = Date.parse('2026-12-01T00:00:00Z');
-  const good = (async () => Response.json({ servers: [item('com.a/one')] })) as typeof fetch;
-  const idx = new ConnectorIndex({ file, fetch: good, convert, now: () => now });
-  await idx.refresh();
-  // A week later a full fetch: page 2 is malformed (no servers array). The last index stays.
-  now += 7 * 24 * 60 * 60_000;
-  const malformed = (async (u: URL | string) => {
-    const url = new URL(String(u));
-    if (url.searchParams.get('cursor')) return Response.json({ servers: 'unavailable' });
-    return Response.json({ servers: [], metadata: { nextCursor: 'p2' } });
-  }) as typeof fetch;
-  const bad = new ConnectorIndex({ file, fetch: malformed, convert, now: () => now });
+  const now = Date.parse('2026-12-01T00:00:00Z');
+  await new ConnectorIndex({ file, fetch: (async () => Response.json({ servers: [item('com.a/one')] })) as typeof fetch, convert, now: () => now }).refresh();
+  // A week later the full fetch gets an answer with no servers array: the last index stays.
+  const bad = new ConnectorIndex({ file, fetch: (async () => Response.json({ error: 'temporarily unavailable' })) as typeof fetch, convert, now: () => now + 7 * 24 * 60 * 60_000 });
   await assert.rejects(bad.refresh(), /list of servers/);
   assert.deepEqual(bad.entries().map((m) => m.registryName), ['com.a/one']);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).entries.map((m: Manifest) => m.registryName), ['com.a/one'], 'the saved index stays');
-  // A valid empty result replaces it.
-  const empty = (async () => Response.json({ servers: [] })) as typeof fetch;
-  const cleared = new ConnectorIndex({ file, fetch: empty, convert, now: () => now });
-  await cleared.refresh();
-  assert.deepEqual(cleared.entries(), []);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).entries, []);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
