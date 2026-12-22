@@ -430,6 +430,27 @@ test('checkWatches: a setup card for two connectors waits for both keys', async 
   assert.equal(done.length, 1);
 });
 
+test('checkWatches: a setup card for two connectors named by links waits for both keys', async () => {
+  resetWatchState();
+  const derived = deriveWatch(card({ question: 'Connect Linear and HubSpot', links: [{ label: 'Linear', url: '#/settings/connector-linear' }, { label: 'HubSpot', url: '#/settings/connector-hubspot' }] }), { server: true, connectors: true });
+  assert.ok(derived);
+  const keys = new Set<string>();
+  const { d, done } = deps([dask(derived)], {
+    connectors: async () => [
+      { name: 'linear', state: 'ok', keys: ['LINEAR_API_KEY'] },
+      { name: 'hubspot', state: 'ok', keys: ['HUBSPOT_PRIVATE_APP_TOKEN'] },
+    ],
+    secretSince: (_, key) => keys.has(key),
+  });
+  await checkWatches(d, 2_000);
+  keys.add('LINEAR_API_KEY');
+  await checkWatches(d, 13_000);
+  assert.equal(done.length, 0);
+  keys.add('HUBSPOT_PRIVATE_APP_TOKEN');
+  await checkWatches(d, 24_000);
+  assert.equal(done.length, 1);
+});
+
 const PROVIDERS = [
   { id: 'claude', names: ['Claude'], commands: ['claude setup-token'] },
   { id: 'or', names: ['OpenRouter'], commands: [] },
